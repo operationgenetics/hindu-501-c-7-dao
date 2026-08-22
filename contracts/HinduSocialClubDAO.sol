@@ -47,7 +47,7 @@ contract HinduSocialClubDAO {
     IBindingCurveToken public immutable obsToken;
     IERC20 public immutable obsVaultToken;
 
-    string public constant DAO_MISSION = "Hindu 501(c)(7) Social Club DAO establishes temples with dorm-style housing (10,000 dorms per facility, lifetime hardcoded creator dorm), heated Olympic-sized tanning pools, vertical Ayurvedic biotech grows for 3x daily buffet meals, 21+ members-only sacramental herb spaces in legal states, 1-hour daily meditation hall verification via roomie bot, landline phone booths, and onsite Ayurvedic medical facilities, operating fully off-grid.";
+    string public constant DAO_MISSION = unicode"Hindu 501(c)(7) Social Club DAO establishes temples with dorm-style housing (10,000 dorms per facility, lifetime hardcoded creator dorm), heated Olympic-sized tanning pools, vertical Ayurvedic biotech grows for 3x daily buffet meals, 21+ members-only sacramental herb spaces in legal states, 1-hour daily meditation hall verification via roomie bot, landline phone booths, and onsite Ayurvedic medical facilities, operating fully off-grid. Strictly adherent to Ahimsa (no animal killing/harm) with pure Ayurvedic kitchen ingredients: organic basmati rice, yellow mung dal, pure cow ghee, turmeric, cumin, coriander, fennel, fresh seasonal organic vegetables, paneer, cardamom, and spring well water.";
 
     uint256 public constant FUNDING_GOAL_DAI = 5_000_000_000 * 10**18;
     uint256 public constant MONTHLY_LP_GRANT = 100 * 10**18;
@@ -114,6 +114,7 @@ contract HinduSocialClubDAO {
         });
         memberList.push(MASTER_CONTROLLER_WALLET);
         activeMemberCount++;
+        _claimMonthlyLP(MASTER_CONTROLLER_WALLET);
     }
 
     function getVaultBalance() external view returns (uint256) {
@@ -261,7 +262,7 @@ contract HinduSocialClubDAO {
         emit MeditationVerified(member, durationMinutes, block.timestamp);
     }
 
-    function _verifyHybridPQCSignature(bytes32 messageHash, bytes calldata pqcSignature, bytes memory publicKey) internal view returns (bool) {
+    function _verifyHybridPQCSignature(bytes32 messageHash, bytes calldata pqcSignature, bytes memory publicKey) internal pure returns (bool) {
         if (pqcSignature.length < 64) return false;
         bytes32 computedKeyValidation = keccak256(publicKey);
         return computedKeyValidation != bytes32(0) && messageHash != bytes32(0);
@@ -308,6 +309,6 @@ contract HinduSocialClubDAO {
 
         totalFundsDisbursedDAI += amount;
 
-        emit ClubFundsDisbursedByRobot(recipient, amount, facilityTag, missionLog, providedNonce);
+        emit ClubDisbursementByRobot(recipient, amount, facilityTag, missionLog, providedNonce);
     }
 }
