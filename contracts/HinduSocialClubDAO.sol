@@ -47,7 +47,7 @@ contract HinduSocialClubDAO {
     IBindingCurveToken public immutable obsToken;
     IERC20 public immutable obsVaultToken;
 
-    string public constant DAO_MISSION = unicode"Hindu 501(c)(7) Social Club DAO establishes temples with dorm-style housing (10,000 dorms per facility, lifetime hardcoded creator dorm), heated Olympic-sized tanning pools, vertical Ayurvedic biotech grows for 3x daily buffet meals, 21+ members-only sacramental herb spaces in legal states, 1-hour daily meditation hall verification via roomie bot, landline phone booths, and onsite Ayurvedic medical facilities, operating fully off-grid. Strictly adherent to Ahimsa (no animal killing/harm) with pure Ayurvedic kitchen ingredients: organic basmati rice, yellow mung dal, pure cow ghee, turmeric, cumin, coriander, fennel, fresh seasonal organic vegetables, paneer, cardamom, and spring well water.";
+    string public constant DAO_MISSION = unicode"Hindu 501(c)(7) Social Club DAO establishes temples with dorm-style housing (10,000 dorms per facility, lifetime hardcoded creator dorm), heated Olympic-sized tanning pools, vertical Ayurvedic biotech grows for 3x daily buffet meals, 21+ members-only sacramental herb spaces in legal states, 1-hour daily meditation hall verification via roomie bot, landline phone booths, and onsite Ayurvedic medical facilities, operating fully off-grid. Strictly adherent to Ahimsa (no animal killing/harm, compassionate care for egg-laying hens, goats, and sheep) with an exhaustive catalog of organic produce, superfoods, and authentic Ayurvedic medicinal herbs: Jackfruit, Sweet potatoes, Cutie oranges, Rice, Kale, Spinach, Avocados, Kiwis, Limes, Lemons, Pineapple, Ashwagandha, Lionsmane, Portobello, Shiitake mushroom, Irish moss / Chondrus crispus, Wheat, Watermelon, Banana, Cantaloupe, Mango, Watergen / carbonation and alkalizer, Monk fruit, Almonds / equipment to make almond milk, Cherrys, Mandarins, Coconut, Pumpkin, Cinnamon, Ginger, Nutmeg, Cloves, Vanilla planifolia, Potato's, Tomatoes, Cacao, Red seaweed, Chickpeas, Apples, Grapes, Onion, Garlic, Capsicum annuum plant, Pepper, Cucumbers, Parsley, Chives, Molasses, Nannochloropsis oceanica, Spirulina (Cyanobacteria), Long pepper (Pippali), Black pepper, Haritaki, Bibhitaki, Amla, Cumin, Fennel, Coriander, Ajwain (carom seed), Mustard seed, Rock salt (used medicinally), Neem, Turmeric, Guduchi, Manjistha, Kutki, Aloe vera, Triphala (formula), Giloy, Daruharidra (tree turmeric), Sariva (Indian sarsaparilla), Brahmi, Shankhpushpi, Vacha (calamus), Jatamansi, Tagara, Tulsi, Mandukaparni (Gotu kola), Shatavari, Ghee-based herbal preparations, Bala (Sida cordifolia), Vidari kand, Licorice, Vasaka (Adhatoda), Kantakari, Bharangi, Nirgundi, Shallaki (Boswellia), Guggulu, Eranda (castor plant), Dashmoola group (10-root formula), Ashoka tree bark, Lodhra, Kumari, Sandalwood, Khadira (acacia), Arjuna bark, Punarnava, Bhringraj, Amalaki, Gokshura, Shyonaka, Patala, Agnimantha, and Gambhari.";
 
     uint256 public constant FUNDING_GOAL_DAI = 5_000_000_000 * 10**18;
     uint256 public constant MONTHLY_LP_GRANT = 100 * 10**18;
@@ -58,7 +58,7 @@ contract HinduSocialClubDAO {
     mapping(address => Member) public members;
     address[] public memberList;
     uint256 public activeMemberCount;
-    uint256 public nextAssignedDormId = 2; // Dorm #1 reserved for creator
+    uint256 public nextAssignedDormId = 2;
 
     mapping(address => mapping(uint256 => uint256)) public monthlyLPBal;
     mapping(address => mapping(uint256 => bool)) public monthlyClaimed;
@@ -103,7 +103,6 @@ contract HinduSocialClubDAO {
         obsVaultToken = IERC20(_obsVaultTokenAddress);
         daoPqcPublicKey = _initialDaoPqcKey;
 
-        // Hardcode creator's lifelong dorm allocation (#1)
         members[MASTER_CONTROLLER_WALLET] = Member({
             joined: true,
             active: true,
