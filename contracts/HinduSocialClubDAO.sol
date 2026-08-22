@@ -91,7 +91,7 @@ contract HinduSocialClubDAO {
     event RobotConfigUpdatesRevoked(address indexed masterWallet, uint256 timestamp);
     event MeditationVerified(address indexed member, uint256 durationMinutes, uint256 timestamp);
     event DAOActionExecutedWithPQC(uint256 indexed nonce, string actionDescription);
-    event ClubFundsDisbursedByRobot(address indexed recipient, uint256 amount, string facilityTag, string missionLog, uint256 nonce);
+    event ClubDisbursementByRobot(address indexed recipient, uint256 amount, string facilityTag, string missionLog, uint256 nonce);
 
     modifier onlyMasterController() {
         require(msg.sender == MASTER_CONTROLLER_WALLET, "Unauthorized: Master Controller only");
