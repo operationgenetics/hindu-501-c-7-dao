@@ -1,0 +1,28 @@
+{
+  "name": "hindu-501-c-7-dao",
+  "version": "1.0.0",
+  "description": "",
+  "main": "deploy.js",
+  "directories": {
+    "lib": "lib",
+    "test": "test"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/operationgenetics/hindu-501-c-7-dao.git"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/operationgenetics/hindu-501-c-7-dao/issues"
+  },
+  "homepage": "https://github.com/operationgenetics/hindu-501-c-7-dao#readme",
+  "dependencies": {
+    "@walletconnect/ethereum-provider": "^2.23.10",
+    "ethers": "^6.17.0",
+    "qrcode-terminal": "^0.12.0"
+  }
+}
