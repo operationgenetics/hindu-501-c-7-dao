@@ -15,7 +15,6 @@
     "url": "git+https://github.com/operationgenetics/hindu-501-c-7-dao.git"
   },
   "keywords": [],
-  "type": "commonjs",
   "bugs": {
     "url": "https://github.com/operationgenetics/hindu-501-c-7-dao/issues"
   },
@@ -24,5 +23,10 @@
     "@walletconnect/ethereum-provider": "^2.23.10",
     "ethers": "^6.17.0",
     "qrcode-terminal": "^0.12.0"
-  }
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "hardhat": "^2.29.1"
+  },
+  "type": "module"
 }

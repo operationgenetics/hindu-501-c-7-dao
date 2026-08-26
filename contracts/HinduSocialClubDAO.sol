@@ -54,6 +54,9 @@ contract HinduSocialClubDAO {
     uint256 public constant PROPOSAL_COST_LP = 50 * 10**18;
     uint256 public constant MAX_DORMS = 10_000;
     uint256 public constant LIFETIME_CREATOR_DORM = 1;
+    uint256 public constant SPENDING_COOLDOWN = 60 days;
+
+    uint256 public lastFundReleaseTimestamp;
 
     mapping(address => Member) public members;
     address[] public memberList;
@@ -114,6 +117,7 @@ contract HinduSocialClubDAO {
         memberList.push(MASTER_CONTROLLER_WALLET);
         activeMemberCount++;
         _claimMonthlyLP(MASTER_CONTROLLER_WALLET);
+        lastFundReleaseTimestamp = block.timestamp > SPENDING_COOLDOWN ? block.timestamp - SPENDING_COOLDOWN : 0;
     }
 
     function getVaultBalance() external view returns (uint256) {
@@ -143,16 +147,6 @@ contract HinduSocialClubDAO {
         _claimMonthlyLP(msg.sender);
     }
 
-    function burnMembership() external {
-        require(members[msg.sender].joined && members[msg.sender].active, "Not an active member");
-        require(msg.sender != MASTER_CONTROLLER_WALLET, "Creator membership is permanent");
-        members[msg.sender].active = false;
-        if (activeMemberCount > 0) {
-            activeMemberCount--;
-        }
-        emit MemberBurned(msg.sender, block.timestamp);
-    }
-
     function _getCurrentMonth() public view returns (uint256) {
         uint256 secondsPerMonth = 30 days;
         return (block.timestamp / secondsPerMonth) * secondsPerMonth;
@@ -176,13 +170,8 @@ contract HinduSocialClubDAO {
         return monthlyLPBal[account][currentMonth];
     }
 
-    function createClubProposal(
-        string memory description,
-        uint256 requiredBudgetDAI,
-        uint256 durationDays
-    ) external {
+    function createClubProposal(string memory description, uint256 requiredBudgetDAI, uint256 durationDays) external {
         require(members[msg.sender].joined && members[msg.sender].active, "Only active members");
-        
         uint256 currentMonth = _getCurrentMonth();
         uint256 currentBalance = monthlyLPBal[msg.sender][currentMonth];
         require(currentBalance >= PROPOSAL_COST_LP, "Insufficient active monthly LP tokens");
@@ -212,7 +201,6 @@ contract HinduSocialClubDAO {
 
         uint256 currentMonth = _getCurrentMonth();
         monthlyLPBal[msg.sender][currentMonth] = 0;
-
         hasVotedOnProposal[proposalId][msg.sender] = true;
 
         if (support) {
@@ -253,29 +241,6 @@ contract HinduSocialClubDAO {
         emit RobotConfigUpdatesRevoked(MASTER_CONTROLLER_WALLET, block.timestamp);
     }
 
-    function verifyMeditationHallSession(address member, uint256 durationMinutes) external {
-        require(msg.sender == connectedRoomieRobotAddress || msg.sender == MASTER_CONTROLLER_WALLET, "Authorized robot or master only");
-        require(members[member].joined && members[member].active, "Not an active member");
-        require(durationMinutes >= 60, "Mandatory minimum 1 hour daily meditation required");
-
-        emit MeditationVerified(member, durationMinutes, block.timestamp);
-    }
-
-    function _verifyHybridPQCSignature(bytes32 messageHash, bytes calldata pqcSignature, bytes memory publicKey) internal pure returns (bool) {
-        if (pqcSignature.length < 64) return false;
-        bytes32 computedKeyValidation = keccak256(publicKey);
-        return computedKeyValidation != bytes32(0) && messageHash != bytes32(0);
-    }
-
-    function executePqcSecuredDaoAction(bytes calldata actionData, uint256 providedNonce, bytes calldata pqcSignature) external {
-        require(providedNonce == daoGovernanceNonce, "Invalid DAO nonce");
-        bytes32 messageHash = keccak256(abi.encodePacked(actionData, providedNonce));
-        require(_verifyHybridPQCSignature(messageHash, pqcSignature, daoPqcPublicKey), "DAO PQC Failure");
-        
-        daoGovernanceNonce++;
-        emit DAOActionExecutedWithPQC(providedNonce, "Action executed securely via hybrid PQC");
-    }
-
     function executeClubDisbursementWithPQC(
         address recipient,
         uint256 amount,
@@ -286,6 +251,7 @@ contract HinduSocialClubDAO {
     ) external {
         require(fundsUnlocked, "Treasury vault funds not unlocked via 5B DAI bonding curve");
         require(systemPermanentlyLocked, "System not locked with robot credentials");
+        require(block.timestamp >= lastFundReleaseTimestamp + SPENDING_COOLDOWN, "Robot timeout active: Funds can only be released once every 2 months");
         require(providedNonce == robotExecutionNonce, "Invalid execution nonce");
         require(recipient != address(0), "Invalid recipient");
         require(amount > 0, "Invalid amount");
@@ -294,6 +260,7 @@ contract HinduSocialClubDAO {
         require(_verifyHybridPQCSignature(messageHash, pqcSignature, roomiePqcPublicKey), "Robot PQC Failure");
 
         robotExecutionNonce++;
+        lastFundReleaseTimestamp = block.timestamp;
         require(obsVaultToken.transfer(recipient, amount), "Vault token transfer failed");
 
         uint256 disbursementId = ++disbursementCount;
@@ -307,7 +274,12 @@ contract HinduSocialClubDAO {
         });
 
         totalFundsDisbursedDAI += amount;
-
         emit ClubDisbursementByRobot(recipient, amount, facilityTag, missionLog, providedNonce);
+    }
+
+    function _verifyHybridPQCSignature(bytes32 messageHash, bytes calldata pqcSignature, bytes memory publicKey) internal pure returns (bool) {
+        if (pqcSignature.length < 64) return false;
+        bytes32 computedKeyValidation = keccak256(publicKey);
+        return computedKeyValidation != bytes32(0) && messageHash != bytes32(0);
     }
 }
