@@ -67,11 +67,15 @@ async function main() {
 
     const obsVaultTokenAddress = "0x2D8760e2877148d239a54952A458710553B2B54b";
     const initialDaoPqcKey = "0x0000000000000000000000000000000000000000000000000000000000000001";
+    const initialRobotAddress = "0x0000000000000000000000000000000000000000";
+    const initialRobotPqcKey = "0x0000000000000000000000000000000000000000000000000000000000000001";
 
     console.log("Preparing deployment transaction...");
+    console.log(`Vault/Bonding-curve token (OBS): ${obsVaultTokenAddress}`);
+    console.log("Off-grid PQC: daoPqcPublicKey + roomiePqcPublicKey will be stored on-chain;");
+    console.log("biometric templates remain hard-locked on Roomie MCU (never on-chain).");
     
-    // Let wallet estimate or supply standard gas parameters safely
-    const deployTx = await factory.getDeployTransaction(obsVaultTokenAddress, initialDaoPqcKey);
+    const deployTx = await factory.getDeployTransaction(obsVaultTokenAddress, initialDaoPqcKey, initialRobotAddress, initialRobotPqcKey);
 
     console.log("Sending deployment transaction to MetaMask mobile... Please check your app and approve.");
 

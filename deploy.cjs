@@ -74,19 +74,21 @@ async function main() {
 
     const vaultTokenArg = "0x2D8760e2877148d239a54952A458710553B2B54b";
     const initialDaoPqcKey = "0x0000000000000000000000000000000000000000000000000000000000000001";
+    const initialRobotAddress = "0x0000000000000000000000000000000000000000";
+    const initialRobotPqcKey = "0x0000000000000000000000000000000000000000000000000000000000000001";
 
     console.log("Preparing deployment transaction with constructor arguments...");
-    
+
     const feeData = await staticArbProvider.getFeeData();
 
-    const deployTx = await factory.getDeployTransaction(vaultTokenArg, initialDaoPqcKey, {
+    const deployTx = await factory.getDeployTransaction(vaultTokenArg, initialDaoPqcKey, initialRobotAddress, initialRobotPqcKey, {
         gasLimit: 5000000,
         maxFeePerGas: feeData.maxFeePerGas,
         maxPriorityFeePerGas: feeData.maxPriorityFeePerGas
     });
 
     console.log("Sending deployment transaction to MetaMask mobile... Please approve in your wallet.");
-    
+
     let txHash;
     try {
         const txResponse = await signer.sendTransaction(deployTx);

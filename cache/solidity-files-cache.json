@@ -1,0 +1,80 @@
+{
+  "_format": "hh-sol-cache-2",
+  "files": {
+    "/workspaces/hindu-501-c-7-dao/contracts/HinduSocialClubDAO.sol": {
+      "lastModificationDate": 1788310740731,
+      "contentHash": "8c6924f03b53f9150625855ce998eeb8",
+      "sourceName": "contracts/HinduSocialClubDAO.sol",
+      "solcConfig": {
+        "version": "0.8.24",
+        "settings": {
+          "optimizer": {
+            "enabled": true,
+            "runs": 200
+          },
+          "evmVersion": "paris",
+          "outputSelection": {
+            "*": {
+              "*": [
+                "abi",
+                "evm.bytecode",
+                "evm.deployedBytecode",
+                "evm.methodIdentifiers",
+                "metadata"
+              ],
+              "": [
+                "ast"
+              ]
+            }
+          }
+        }
+      },
+      "imports": [],
+      "versionPragmas": [
+        "^0.8.24"
+      ],
+      "artifacts": [
+        "HinduSocialClubDAO",
+        "IBindingCurveToken",
+        "IERC20",
+        "MockTokenFallback"
+      ]
+    },
+    "/workspaces/hindu-501-c-7-dao/contracts/mocks/MockToken.sol": {
+      "lastModificationDate": 1788310622717,
+      "contentHash": "721009bbf870f084c58da89d33aaa8eb",
+      "sourceName": "contracts/mocks/MockToken.sol",
+      "solcConfig": {
+        "version": "0.8.24",
+        "settings": {
+          "optimizer": {
+            "enabled": true,
+            "runs": 200
+          },
+          "evmVersion": "paris",
+          "outputSelection": {
+            "*": {
+              "*": [
+                "abi",
+                "evm.bytecode",
+                "evm.deployedBytecode",
+                "evm.methodIdentifiers",
+                "metadata"
+              ],
+              "": [
+                "ast"
+              ]
+            }
+          }
+        }
+      },
+      "imports": [],
+      "versionPragmas": [
+        "^0.8.24"
+      ],
+      "artifacts": [
+        "MockToken"
+      ]
+    }
+  }
+}
