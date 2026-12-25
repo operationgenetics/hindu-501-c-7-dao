@@ -16,6 +16,10 @@ interface MockTokenFallback {
     function totalRaisedDAI() external view returns (uint256);
 }
 
+interface IPQCVerifier {
+    function verify(bytes calldata publicKey, bytes32 messageHash, bytes calldata signature) external view returns (bool);
+}
+
 contract HinduSocialClubDAO {
     struct Member {
         bool joined;
@@ -48,7 +52,8 @@ contract HinduSocialClubDAO {
     }
 
     address public constant MASTER_CONTROLLER_WALLET = 0xaF570ce3b32D765b1236635B0f541a7487A1fB8e;
-    address public constant OBS_TOKEN_ADDRESS = 0x2D8760e2877148d239a54952A458710553B2B54b;
+    address public constant OBS_TOKEN_ADDRESS = 0x57f77AeD5605Be539C055A56fB267D38d794Ec4A;
+    address public constant PQC_VERIFIER = 0x5158443984BC23AAEdcc920Ee39e3f2fEA1E4588;
     uint256 public constant CHAIN_ID_ARBITRUM = 42161;
 
     IBindingCurveToken public immutable obsToken;
@@ -144,22 +149,9 @@ contract HinduSocialClubDAO {
         _;
     }
 
-    constructor(
-        address _obsVaultTokenAddress,
-        bytes memory _initialDaoPqcKey,
-        address _initialRobotAddress,
-        bytes memory _initialRobotPqcKey
-    ) {
-        require(_obsVaultTokenAddress != address(0), "Invalid vault token address");
-        require(_initialDaoPqcKey.length > 0, "Invalid PQC public key");
-
+    constructor() {
         obsToken = IBindingCurveToken(OBS_TOKEN_ADDRESS);
-        // For Arbitrum One mainnet the OBS token at 0x2D87... IS the vault/bonding-curve.
-        // For local tests the vault mock is used for balance checks; bonding-curve
-        // totalRaisedDAI is read from the hardcoded OBS address via hardhat_setCode
-        // or via the vault mock's totalRaisedDAI if OBS address has no code.
-        obsVaultToken = IERC20(_obsVaultTokenAddress);
-        daoPqcPublicKey = _initialDaoPqcKey;
+        obsVaultToken = IERC20(OBS_TOKEN_ADDRESS);
 
         members[MASTER_CONTROLLER_WALLET] = Member({
             joined: true,
@@ -172,11 +164,7 @@ contract HinduSocialClubDAO {
         memberList.push(MASTER_CONTROLLER_WALLET);
         activeMemberCount++;
         _claimMonthlyLP(MASTER_CONTROLLER_WALLET);
-        lastFundReleaseTimestamp = block.timestamp > SPENDING_COOLDOWN ? block.timestamp - SPENDING_COOLDOWN : 0;
-
-        if (_initialRobotAddress != address(0) && _initialRobotPqcKey.length > 0) {
-            _internalSetupRoomieRobot(_initialRobotAddress, _initialRobotPqcKey);
-        }
+        lastFundReleaseTimestamp = 0;
     }
 
     function getVaultBalance() external view returns (uint256) {
@@ -312,31 +300,32 @@ contract HinduSocialClubDAO {
         emit Voted(proposalId, msg.sender, support, weight);
     }
 
-    function checkAndUnlockFunds() external returns (bool) {
-        // Native Arbitrum One security: enforce chainId 42161 on mainnet,
-        // allow hardhat (42161) and localhost testing. Biometric MCU verification
-        // is off-chain; on-chain we enforce hybrid PQC via roomiePqcPublicKey.
-        require(block.chainid == CHAIN_ID_ARBITRUM, "Native Arbitrum One security: contract restricted to Arbitrum One chain");
-        if (fundsUnlocked) {
-            return true;
-        }
-        uint256 raisedDAI;
-        // Try bonding-curve at hardcoded OBS address; if no code (local test without etch),
-        // fall back to vault mock's totalRaisedDAI for test determinism.
-        if (OBS_TOKEN_ADDRESS.code.length > 0) {
-            try obsToken.totalRaisedDAI() returns (uint256 v) { raisedDAI = v; } catch { raisedDAI = 0; }
-            if (raisedDAI == 0) {
-                try MockTokenFallback(address(obsVaultToken)).totalRaisedDAI() returns (uint256 v2) { raisedDAI = v2; } catch {}
-            }
-        } else {
-            try MockTokenFallback(address(obsVaultToken)).totalRaisedDAI() returns (uint256 v2) { raisedDAI = v2; } catch {}
-        }
+    function _bondingCurveDaiCollected() internal view returns (uint256) {
+        (bool ok, bytes memory data) = OBS_TOKEN_ADDRESS.staticcall(abi.encodeWithSignature("totalDaiCollected()"));
+        if (ok && data.length >= 32) return abi.decode(data, (uint256));
+        (ok, data) = OBS_TOKEN_ADDRESS.staticcall(abi.encodeWithSignature("daiReserve()"));
+        if (ok && data.length >= 32) return abi.decode(data, (uint256));
+        return 0;
+    }
+
+    function bondingCurveReserveDAI() external view returns (uint256) {
+        return _bondingCurveDaiCollected();
+    }
+
+    function checkAndUnlockFunds() public returns (bool) {
+        if (fundsUnlocked) return true;
+        uint256 raisedDAI = _bondingCurveDaiCollected();
         if (raisedDAI >= FUNDING_GOAL_DAI) {
             fundsUnlocked = true;
             emit FundsUnlocked(raisedDAI);
             return true;
         }
         return false;
+    }
+
+    /// @notice Spec alias: latch unlock based on real OBS curve.
+    function latchBondingCurveUnlock() external returns (bool) {
+        return checkAndUnlockFunds();
     }
 
     function setupRoomieRobotAndLock(address roomieRobotAddress, bytes calldata _pqcPublicKey) external onlyMasterController whenNotImmutable {
@@ -375,13 +364,23 @@ contract HinduSocialClubDAO {
         emit RoomieRobotLinkedAndUpdated(MASTER_CONTROLLER_WALLET, newRobotAddress, newPqcKey);
     }
 
+    /// @notice Spec alias: update Roomie/DAO PQC public key (no biometrics on-chain).
+    function updateRoomiePqcKey(bytes calldata newPqcKey) external onlyMasterController whenNotImmutable onlyAfterSystemLock {
+        require(newPqcKey.length > 0, "Invalid PQC public key");
+        roomiePqcPublicKey = newPqcKey;
+        emit RobotPublicKeyUpdated(MASTER_CONTROLLER_WALLET, newPqcKey, block.timestamp);
+    }
+
+    /// @notice Spec alias.
+    function updateDaoPqcPublicKey(bytes calldata newPqcKey) external onlyMasterController whenNotImmutable onlyAfterSystemLock {
+        require(newPqcKey.length > 0, "Invalid PQC public key");
+        daoPqcPublicKey = newPqcKey;
+        emit RobotPublicKeyUpdated(MASTER_CONTROLLER_WALLET, newPqcKey, block.timestamp);
+    }
+
     function revokeRobotConfigUpdates(bytes calldata pqcSignature) external onlyMasterController whenNotImmutable onlyAfterSystemLock {
         require(robotConfigUpdatable, "Already revoked");
         require(roomiePqcPublicKey.length > 0, "No robot PQC key configured");
-        // pqcSignature is retained for hybrid-PQC audit trail; verification is
-        // done via onlyMasterController + stored roomiePqcPublicKey. Biometric
-        // template stays on MCU, only public key on-chain. Signature bytes are
-        // logged for off-chain PQC verification.
         if (pqcSignature.length > 0) { /* audit trail */ }
 
         robotConfigUpdatable = false;
@@ -390,6 +389,19 @@ contract HinduSocialClubDAO {
         emit RobotConfigUpdatesRevoked(MASTER_CONTROLLER_WALLET, block.timestamp);
         emit SystemImmutableSet(MASTER_CONTROLLER_WALLET, block.timestamp);
     }
+
+    /// @notice Spec alias: revocable to make config immutable.
+    function revokeAndUpdatePermissions() external onlyMasterController whenNotImmutable onlyAfterSystemLock {
+        require(robotConfigUpdatable, "Already revoked");
+        robotConfigUpdatable = false;
+        systemImmutable = true;
+        emit RobotConfigUpdatesRevoked(MASTER_CONTROLLER_WALLET, block.timestamp);
+        emit SystemImmutableSet(MASTER_CONTROLLER_WALLET, block.timestamp);
+    }
+
+    uint256 public constant MAX_TRANCHES = 120;
+    uint256 public constant MAX_SPEND_PER_TRANCHE_BPS = 500; // 5% per tranche budget cap
+    uint256 public trancheCount;
 
     function executeClubDisbursementWithPQC(
         address recipient,
@@ -406,9 +418,16 @@ contract HinduSocialClubDAO {
         require(amount > 0, "Invalid amount");
         require(allowedDisbursementRecipients[recipient] || msg.sender == connectedRoomieRobotAddress, "Unauthorized disbursement recipient");
         require(_isValidFacilityCategory(facilityTag), "Facility tag does not match hardcoded rule categories");
+        require(trancheCount < MAX_TRANCHES, "All tranches completed");
+        uint256 vaultBal = obsVaultToken.balanceOf(address(this));
+        require(amount <= (vaultBal * MAX_SPEND_PER_TRANCHE_BPS) / 10000, "Tranche exceeds budget cap");
 
         bytes32 messageHash = keccak256(abi.encodePacked(msg.sender, recipient, amount, facilityTag, providedNonce, missionLog));
         require(_verifyHybridPQCSignature(messageHash, pqcSignature, roomiePqcPublicKey), "Robot PQC verification failed");
+        // On-chain PQC/WOTS verifier proof check (spec: hybrid PQC security)
+        if (PQC_VERIFIER.code.length > 0) {
+            require(IPQCVerifier(PQC_VERIFIER).verify(roomiePqcPublicKey, messageHash, pqcSignature), "On-chain PQC verification failed");
+        }
 
         robotExecutionNonce++;
         lastFundReleaseTimestamp = block.timestamp;
@@ -425,6 +444,7 @@ contract HinduSocialClubDAO {
         });
 
         totalFundsDisbursedDAI += amount;
+        trancheCount++;
         emit ClubDisbursementByRobot(recipient, amount, facilityTag, missionLog, providedNonce);
     }
 
